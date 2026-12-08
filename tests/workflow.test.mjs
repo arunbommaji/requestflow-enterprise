@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateNewRequest, canTransition, isAtRisk, isOverdue, toCsv } from "../lib/workflow.mjs";
+const valid={ title:"Replace approval emails",description:"Create a searchable request and approval workflow",requester:"Jordan Lee",department:"IT",type:"Automation",priority:"High",dueDate:"2026-10-30",estimatedHoursSaved:15 };
+test("validation accepts complete request",()=>assert.equal(validateNewRequest(valid).title,valid.title));
+test("validation rejects invalid department",()=>assert.throws(()=>validateNewRequest({...valid,department:"Unknown"}),/department/));
+test("validation rejects malformed and impossible dates",()=>{assert.throws(()=>validateNewRequest({...valid,dueDate:"2026-02-31"}),/date/);assert.throws(()=>validateNewRequest({...valid,dueDate:"tomorrow"}),/date/)});
+test("validation rejects excessive hours",()=>assert.throws(()=>validateNewRequest({...valid,estimatedHoursSaved:100000}),/hours/));
+test("transitions enforce review and completion",()=>{assert.equal(canTransition("New","Completed"),false);assert.equal(canTransition("New","In Review"),true);assert.equal(canTransition("In Progress","Completed"),true);assert.equal(canTransition("Completed","In Review"),false)});
+test("SLA at risk and overdue",()=>{const now=new Date("2026-10-24T12:00:00Z");assert.equal(isAtRisk({status:"New",dueDate:"2026-10-26"},now),true);assert.equal(isOverdue({status:"In Review",dueDate:"2026-10-20"},now),true);assert.equal(isOverdue({status:"Completed",dueDate:"2026-10-20"},now),false)});
+test("CSV escapes quotes and prevents spreadsheet formulas",()=>{const csv=toCsv([{id:"REQ-1",title:'=HYPERLINK("x")',department:"IT"}]);assert.match(csv,/'=HYPERLINK/);assert.match(csv,/""x""/)});
